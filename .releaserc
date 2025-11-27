@@ -34,8 +34,10 @@
       "@semantic-release/github",
       {
         "assets": [
-          { "path": "dist/doi-citations.es**", "name": "citation-widget-ejs", "label": "EJS distribution" },
-          { "path": "dist/doi-citations.umd**", "name": "citation-widget-umd",  "label": "UMD distribution" }
+          { "path": "dist/doi-citations.es.js", "name": "citation-widget-ejs", "label": "EJS distribution (JS)" },
+          { "path": "dist/doi-citations.es.js.map", "name": "citation-widget-ejs-map", "label": "EJS distribution (SourceMap)" },
+          { "path": "dist/doi-citations.umd.js", "name": "citation-widget-umd",  "label": "UMD distribution (JS)" },
+          { "path": "dist/doi-citations.umd.js.map", "name": "citation-widget-umd-map",  "label": "UMD distribution (SourceMap)" }
         ]
       }
     ],
