@@ -1,3 +1,10 @@
+# [1.1.0](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.0.0...v1.1.0) (2025-11-27)
+
+
+### Features
+
+* add initial API call wiring and typescript ([b68b173](https://github.com/BritishGeologicalSurvey/citation-widget/commit/b68b1733d00a29bde7ea45b803c9e9e31c287b28))
+
 # 1.0.0 (2025-11-27)
 
 
