@@ -1,0 +1,62 @@
+{
+  "name": "citation-widget",
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "start": "vite serve",
+    "build": "vite build",
+    "build:prod": "vite build",
+    "test": "pnpm exec playwright test",
+    "lint": "eslint --ignore-pattern dist/",
+    "lint:fix": "eslint  --ignore-pattern dist/ --fix",
+    "lint:quiet": "eslint  --ignore-pattern dist/ --quiet --fix",
+    "lint:css": "stylelint \"**/*.css\" --ignore-path .gitignore",
+    "lint:css:fix": "stylelint \"**/*.css\" --fix --ignore-path .gitignore",
+    "prepare": "husky",
+    "e2e": "pnpm exec playwright test --trace on",
+    "e2e-debug": "PWDEBUG=1 pnpm exec playwright test",
+    "ci-e2e": "pnpm exec playwright test",
+    "generate-test": "pnpm exec playwright codegen http://localhost:5173"
+  },
+  "private": true,
+  "devDependencies": {
+    "@commitlint/cli": "20.1.0",
+    "@commitlint/config-conventional": "20.0.0",
+    "@eslint/js": "9.39.1",
+    "@playwright/test": "1.54.2",
+    "@semantic-release/changelog": "6.0.3",
+    "@semantic-release/git": "10.0.1",
+    "@tailwindcss/postcss": "4.1.17",
+    "@types/jasmine": "5.1.13",
+    "@types/node": "24.10.1",
+    "autoprefixer": "10.4.22",
+    "eslint": "9.39.1",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-import": "2.32.0",
+    "eslint-plugin-prettier": "5.5.4",
+    "eslint-plugin-sonarjs": "3.0.5",
+    "globals": "^16.5.0",
+    "husky": "9.1.7",
+    "jasmine-core": "5.12.1",
+    "karma": "6.4.4",
+    "karma-chrome-launcher": "3.2.0",
+    "karma-coverage": "2.2.1",
+    "karma-jasmine": "5.1.0",
+    "karma-jasmine-html-reporter": "2.1.0",
+    "postcss": "8.5.6",
+    "prettier": "3.6.2",
+    "prettier-eslint": "16.4.2",
+    "prompts": "2.4.2",
+    "semantic-release-replace-plugin": "1.2.7",
+    "stylelint": "16.25.0",
+    "stylelint-config-standard": "39.0.1",
+    "tailwindcss": "4.1.17",
+    "vite": "^7.2.2"
+  },
+  "volta": {
+    "node": "24.11.1"
+  },
+  "dependencies": {
+    "typescript": "^5.9.3"
+  }
+}
