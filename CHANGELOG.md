@@ -1,0 +1,9 @@
+# 1.0.0 (2025-11-27)
+
+
+### Features
+
+* add dependabot scanning ([164f84d](https://github.com/BritishGeologicalSurvey/citation-widget/commit/164f84de5e9236ff4f4ab06faac6775dcbf6034b))
+* add Github pages deploy action ([a8c9c59](https://github.com/BritishGeologicalSurvey/citation-widget/commit/a8c9c59968a681309dbd20a88202880b5c59aa40))
+* add semantic release CI config ([a84da1b](https://github.com/BritishGeologicalSurvey/citation-widget/commit/a84da1b35135dc2c419e75c74c98a548dfaa2af0))
+* initial project scaffolding ([7f4b0b8](https://github.com/BritishGeologicalSurvey/citation-widget/commit/7f4b0b8a7012791e2ff8b6dcac802ee2f2f60872))
