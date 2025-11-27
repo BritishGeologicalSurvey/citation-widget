@@ -48,7 +48,7 @@ Outputs compiled files to dist/:
 ```
 
 ```html
-<script src="dist/doi-citation.umd.jsi-citation">
+<script src="dist/doi-citation.umd.js"></script>
 <doi-citation>123-ABC-789</doi-citation>
 ```
 
