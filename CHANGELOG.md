@@ -1,3 +1,10 @@
+## [1.1.1](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.1.0...v1.1.1) (2025-11-27)
+
+
+### Bug Fixes
+
+* resolve artifact issue with github pages deployment ([8960be3](https://github.com/BritishGeologicalSurvey/citation-widget/commit/8960be3cd6f151192e785bf3fd3848debed8e8fe))
+
 # [1.1.0](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.0.0...v1.1.0) (2025-11-27)
 
 
