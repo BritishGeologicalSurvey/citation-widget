@@ -5,7 +5,7 @@ class DoiCitations extends HTMLElement {
     this.attachShadow({ mode: 'open' });
   }
 
-  async connectedCallback(): void {
+  async connectedCallback(): Promise<void> {
     const doi = this.textContent?.trim();
     
     if (!doi) {
