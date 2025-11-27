@@ -7,14 +7,36 @@
       content="width=device-width, initial-scale=1.0"
     />
     <title>DOI Citations Widget</title>
+    <link
+      rel="stylesheet"
+      href="styles.css"
+    />
   </head>
-  <body>
-    <h1>Testing DOI Citations widget</h1>
+  <body class="m-4">
+    <h1 class="text-2xl">Testing DOI Citations widget</h1>
 
-    <!-- Use the custom element -->
-    <doi-citations></doi-citations>
+    <div class="bg-gray-50 p-8">
+      <!-- Use the custom element -->
+      <ul class="list-disc">
+        <li>
+          No DOI passed ():
+          <doi-citations></doi-citations>
+        </li>
+        <li>
+          Invalid/unknown DOI passed (123-ABC):
+          <doi-citations>123-ABC</doi-citations>
+        </li>
+        <li>
+          Valid DOI passed (10.5285/bad1514f-119e-44a4-8e1e-442735bb9797):
+          <doi-citations>10.5285/bad1514f-119e-44a4-8e1e-442735bb9797</doi-citations>
+        </li>
+      </ul>
+    </div>
 
     <!-- Load the component as an ES module -->
-    <script type="module" src="/src/doi-citations.js"></script>
+    <script
+      type="module"
+      src="/src/doi-citations.ts"
+    ></script>
   </body>
 </html>

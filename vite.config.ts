@@ -4,7 +4,7 @@ export default defineConfig({
   base: '/citations-widget',
   build: {
     lib: {
-      entry: 'src/doi-citations', // Your component entry
+      entry: 'src/doi-citations.ts', // Your component entry
       name: 'DoiCitations', // Global name for UMD build
       fileName: (format) => `doi-citations.${format}.js`,
       formats: ['es', 'umd'], // ES module and UMD for flexibility

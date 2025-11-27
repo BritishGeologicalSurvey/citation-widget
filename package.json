@@ -1,6 +1,6 @@
 {
   "name": "citation-widget",
-  "version": "1.0.0" ,
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "start": "vite serve",
@@ -58,7 +58,6 @@
   },
   "dependencies": {
     "@semantic-release/commit-analyzer": "^13.0.1",
-    "@semantic-release/exec": "^7.1.0",
     "@semantic-release/release-notes-generator": "^14.1.0",
     "typescript": "^5.9.3"
   }
