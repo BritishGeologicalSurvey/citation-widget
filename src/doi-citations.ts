@@ -12,6 +12,11 @@ class DoiCitations extends HTMLElement {
       this.renderError('No DOI provided');
       return;
     }
+    
+    if(! (/^10\.\d{4,9}\/[-._;()/:A-Z0-9]+$/i.test(doi))) {
+      this.renderError('Invalid DOI provided');
+      return;
+    }
 
  
     try {
