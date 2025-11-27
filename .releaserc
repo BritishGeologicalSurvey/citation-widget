@@ -31,6 +31,15 @@
       }
     ],
     [
+      "@semantic-release/github",
+      {
+        "assets": [
+          { "path": "dist/doi-citations.es*", "label": "EJS distribution" },
+          { "path": "dist/doi-citations.umd*", "label": "UMD distribution" }
+        ]
+      }
+    ]
+    [
       "@semantic-release/git",
       {
         "assets": ["package.json", "CHANGELOG.md", "pnpm-lock.yaml"],
