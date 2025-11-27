@@ -37,9 +37,6 @@
         "message": "chore(release): ${nextRelease.version}"
 
       }
-    ],
-    ["@semantic-release/exec", {
-      "successCmd": "$POST_PUBLISH_SCRIPT ${nextRelease.version} ${options.branch}"
-    }]
+    ]
   ]
 }
