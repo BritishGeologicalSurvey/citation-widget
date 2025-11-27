@@ -1,3 +1,11 @@
+## [1.1.4](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.1.3...v1.1.4) (2025-11-27)
+
+
+### Bug Fixes
+
+* release artifacts ([a1d54ed](https://github.com/BritishGeologicalSurvey/citation-widget/commit/a1d54ede31a7544c3d8a238e428108c86a9fbb6d))
+* update styles paths to reach build output ([3c3b5e6](https://github.com/BritishGeologicalSurvey/citation-widget/commit/3c3b5e6efc13e0ef4df2c091bde1f965b334d07d))
+
 ## [1.1.3](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.1.2...v1.1.3) (2025-11-27)
 
 
