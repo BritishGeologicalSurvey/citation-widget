@@ -38,7 +38,7 @@
           { "path": "dist/doi-citations.umd*", "label": "UMD distribution" }
         ]
       }
-    ]
+    ],
     [
       "@semantic-release/git",
       {
