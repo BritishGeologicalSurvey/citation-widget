@@ -1,3 +1,10 @@
+# [1.2.0](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.1.4...v1.2.0) (2025-11-27)
+
+
+### Features
+
+* add regex check for valid DOI format ([a815573](https://github.com/BritishGeologicalSurvey/citation-widget/commit/a8155731362df7c05e126f8d52e224d20f31b68c))
+
 ## [1.1.4](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.1.3...v1.1.4) (2025-11-27)
 
 
