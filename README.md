@@ -13,6 +13,7 @@ Built with **TypeScript** and **Vite**, packaged as ES and UMD bundles for easy 
 - ✅ Vanilla Web Component (no frameworks)
 - ✅ Citation **count** by default — lightweight enough to drop many on a single listing page
 - ✅ Optional full **citation list** via the `show-list` attribute, for record pages
+- ✅ Optional **DataCite** enrichment via the `datacite` attribute — view/download counts plus citation-count reconciliation
 - ✅ Loading state and graceful error handling
 
 
@@ -80,13 +81,30 @@ to a single record page:
 <doi-citations show-list>10.5285/bad1514f-119e-44a4-8e1e-442735bb9797</doi-citations>
 ```
 
+### DataCite enrichment (`datacite`)
+
+Add the `datacite` attribute to also query [DataCite](https://datacite.org/)
+for the same DOI. This adds two things the EDS API does not expose — **view**
+and **download** counts — and reconciles the citation count: where the EDS and
+DataCite figures differ, the larger of the two is shown. The DataCite request
+runs in parallel with the EDS request and is treated as a secondary source, so
+if it is unavailable the widget still renders the EDS result without metrics.
+
+```html
+<doi-citations show-list datacite>10.5285/bad1514f-119e-44a4-8e1e-442735bb9797</doi-citations>
+```
+
+`datacite` can be combined with either mode (count-only or `show-list`).
+
 ### Attributes
 
-| Attribute   | Type    | Default                                | Description                                                        |
-|-------------|---------|----------------------------------------|--------------------------------------------------------------------|
-| `show-list` | boolean | absent                                 | When present, also fetch and render the full list of citing works. |
-| `page-size` | integer | `100`                                  | Page size used when fetching the list (list mode only).            |
-| `api-base`  | string  | `https://www.bodc.ac.uk/eds-citation`  | Override the API base URL (useful for testing or staging).         |
+| Attribute       | Type    | Default                                | Description                                                                       |
+|-----------------|---------|----------------------------------------|-----------------------------------------------------------------------------------|
+| `show-list`     | boolean | absent                                 | When present, also fetch and render the full list of citing works.                |
+| `datacite`      | boolean | absent                                 | When present, also query DataCite for view/download counts and reconcile the count. |
+| `page-size`     | integer | `100`                                  | Page size used when fetching the list (list mode only).                           |
+| `api-base`      | string  | `https://www.bodc.ac.uk/eds-citation`  | Override the EDS API base URL (useful for testing or staging).                    |
+| `datacite-base` | string  | `https://api.datacite.org`             | Override the DataCite API base URL.                                               |
 
 ## Scripts
 

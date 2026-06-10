@@ -9,9 +9,13 @@
  *     <doi-citations show-list>10.5285/<uuid></doi-citations>
  *
  * Optional attributes:
- *   show-list   present  -> also fetch and render the list of citing works
- *   page-size   integer  -> page size used when fetching the list (default 100)
- *   api-base    string   -> override the API base URL (default the BODC EDS API)
+ *   show-list      present  -> also fetch and render the list of citing works
+ *   page-size      integer  -> page size used when fetching the list (default 100)
+ *   api-base       string   -> override the EDS API base URL
+ *   datacite       present  -> also query DataCite for view/download counts and
+ *                              reconcile the citation count (uses the greater of
+ *                              the EDS and DataCite figures)
+ *   datacite-base  string   -> override the DataCite API base URL
  */
 
 interface CitationPublication {
@@ -44,8 +48,21 @@ interface PagedCitations {
   data: ApiCitation[];
 }
 
+// Subset of DataCite's /dois/{id} response attributes that we consume.
+interface DataCiteCounts {
+  citationCount: number | null;
+  viewCount: number | null;
+  downloadCount: number | null;
+}
+
+interface UsageMetrics {
+  views: number | null;
+  downloads: number | null;
+}
+
 const DOI_PATTERN = /^10\.\d{4,9}\/[-._;()/:A-Z0-9]+$/i;
 const DEFAULT_API_BASE = 'https://www.bodc.ac.uk/eds-citation';
+const DEFAULT_DATACITE_BASE = 'https://api.datacite.org';
 const DEFAULT_PAGE_SIZE = 100;
 // Safety cap so a pathological record can never spin forever fetching pages.
 const MAX_PAGES = 50;
@@ -61,6 +78,7 @@ const STYLES = `
   :host([hidden]) { display: none; }
   .count { font-weight: 700; }
   .heading { margin: 0 0 0.5em; font-size: 1rem; }
+  .metrics { color: #555; font-size: 0.85rem; margin: 0.25em 0 0; }
   .loading { color: #555; font-style: italic; }
   .empty { color: #555; }
   ol.citations { margin: 0.5em 0 0; padding-left: 1.25em; }
@@ -92,15 +110,23 @@ class DoiCitations extends HTMLElement {
     }
 
     const showList = this.hasAttribute('show-list');
+    const useDataCite = this.hasAttribute('datacite');
     this.renderLoading();
 
     try {
+      // DataCite is an optional, secondary source: it never rejects the widget.
+      const dataCitePromise: Promise<DataCiteCounts | null> = useDataCite
+        ? this.fetchDataCite(doi)
+        : Promise.resolve(null);
+
       if (showList) {
-        const result = await this.fetchCitations(doi);
-        this.renderList(result.total, result.items, result.truncated);
+        const [eds, dc] = await Promise.all([this.fetchCitations(doi), dataCitePromise]);
+        const total = this.reconcileCount(eds.total, dc?.citationCount ?? null);
+        this.renderList(total, eds.items, eds.truncated, this.metricsFrom(dc));
       } else {
-        const count = await this.fetchCount(doi);
-        this.renderCount(count);
+        const [edsCount, dc] = await Promise.all([this.fetchCount(doi), dataCitePromise]);
+        const count = this.reconcileCount(edsCount, dc?.citationCount ?? null);
+        this.renderCount(count, this.metricsFrom(dc));
       }
     } catch (error) {
       this.renderError(error instanceof Error ? error.message : 'Unknown error');
@@ -114,6 +140,10 @@ class DoiCitations extends HTMLElement {
   private get pageSize(): number {
     const raw = Number.parseInt(this.getAttribute('page-size') ?? '', 10);
     return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_PAGE_SIZE;
+  }
+
+  private get dataCiteBase(): string {
+    return (this.getAttribute('datacite-base') ?? DEFAULT_DATACITE_BASE).replace(/\/+$/, '');
   }
 
   // --- data ---------------------------------------------------------------
@@ -163,6 +193,41 @@ class DoiCitations extends HTMLElement {
     return { total, items, truncated: page < pages };
   }
 
+  // DataCite is a secondary source; any failure resolves to null so the EDS
+  // result is still shown. DOIs are lower-cased to match DataCite's storage.
+  private async fetchDataCite(doi: string): Promise<DataCiteCounts | null> {
+    try {
+      const url =
+        `${this.dataCiteBase}/dois/${doi.toLowerCase()}` +
+        `?fields[dois]=citationCount,viewCount,downloadCount`;
+      const response = await fetch(url, { headers: { Accept: 'application/vnd.api+json' } });
+      if (!response.ok) return null;
+      const body = (await response.json()) as { data?: { attributes?: Record<string, unknown> } };
+      const attrs = body.data?.attributes ?? {};
+      return {
+        citationCount: this.numOrNull(attrs.citationCount),
+        viewCount: this.numOrNull(attrs.viewCount),
+        downloadCount: this.numOrNull(attrs.downloadCount),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  // Where the two sources disagree, prefer the larger citation count.
+  private reconcileCount(edsCount: number, dataCiteCount: number | null): number {
+    return dataCiteCount == null ? edsCount : Math.max(edsCount, dataCiteCount);
+  }
+
+  private metricsFrom(dc: DataCiteCounts | null): UsageMetrics | null {
+    if (!dc) return null;
+    return { views: dc.viewCount, downloads: dc.downloadCount };
+  }
+
+  private numOrNull(value: unknown): number | null {
+    return typeof value === 'number' ? value : null;
+  }
+
   // --- rendering ----------------------------------------------------------
 
   private resetRoot(errorState = false): ShadowRoot {
@@ -184,7 +249,7 @@ class DoiCitations extends HTMLElement {
     root.appendChild(p);
   }
 
-  private renderCount(count: number): void {
+  private renderCount(count: number, metrics: UsageMetrics | null = null): void {
     const root = this.resetRoot();
     this.removeAttribute('aria-busy');
     const p = document.createElement('p');
@@ -193,9 +258,15 @@ class DoiCitations extends HTMLElement {
     strong.textContent = String(count);
     p.append(strong, document.createTextNode(` ${count === 1 ? 'citation' : 'citations'}`));
     root.appendChild(p);
+    this.renderMetrics(root, metrics);
   }
 
-  private renderList(total: number, items: ApiCitation[], truncated: boolean): void {
+  private renderList(
+    total: number,
+    items: ApiCitation[],
+    truncated: boolean,
+    metrics: UsageMetrics | null = null,
+  ): void {
     const root = this.resetRoot();
     this.removeAttribute('aria-busy');
 
@@ -203,6 +274,7 @@ class DoiCitations extends HTMLElement {
     heading.className = 'heading';
     heading.textContent = `${total} ${total === 1 ? 'citation' : 'citations'}`;
     root.appendChild(heading);
+    this.renderMetrics(root, metrics);
 
     if (items.length === 0) {
       const empty = document.createElement('p');
@@ -261,6 +333,19 @@ class DoiCitations extends HTMLElement {
   // Only allow http(s) links to reach the DOM.
   private safeUrl(url: string): string {
     return /^https?:\/\//i.test(url) ? url : '';
+  }
+
+  private renderMetrics(root: ShadowRoot, metrics: UsageMetrics | null): void {
+    if (!metrics) return;
+    const parts: string[] = [];
+    if (metrics.views != null) parts.push(`${metrics.views.toLocaleString()} views`);
+    if (metrics.downloads != null) parts.push(`${metrics.downloads.toLocaleString()} downloads`);
+    if (parts.length === 0) return;
+    const p = document.createElement('p');
+    p.className = 'metrics';
+    p.title = 'Usage data from DataCite';
+    p.textContent = parts.join(' · ');
+    root.appendChild(p);
   }
 
   private renderError(message: string): void {
