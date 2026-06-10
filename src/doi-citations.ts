@@ -97,7 +97,20 @@ class DoiCitations extends HTMLElement {
     this.attachShadow({ mode: 'open' });
   }
 
-  async connectedCallback(): Promise<void> {
+  connectedCallback(): void {
+    // If an in-head/synchronous script upgrades this element during parsing,
+    // its child text (the DOI) may not exist yet. Wait for parsing to finish
+    // before reading it; otherwise read immediately.
+    if (this.ownerDocument.readyState === 'loading') {
+      this.ownerDocument.addEventListener('DOMContentLoaded', () => void this.load(), {
+        once: true,
+      });
+    } else {
+      void this.load();
+    }
+  }
+
+  private async load(): Promise<void> {
     const doi = this.textContent?.trim() ?? '';
 
     if (!doi) {
