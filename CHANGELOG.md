@@ -1,3 +1,11 @@
+# [1.3.0](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.2.0...v1.3.0) (2026-06-10)
+
+
+### Features
+
+* add optional citation list rendering with loading state ([19041f9](https://github.com/BritishGeologicalSurvey/citation-widget/commit/19041f98779b0193b85849e21543bbfa0198614b))
+* add optional citation list rendering with loading state ([25a5e60](https://github.com/BritishGeologicalSurvey/citation-widget/commit/25a5e609752466708a204b987b1b51ead6f3dba5))
+
 # [1.2.0](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.1.4...v1.2.0) (2025-11-27)
 
 
