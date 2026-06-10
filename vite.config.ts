@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: '/citations-widget',
+  base: '/citation-widget',
   build: {
     lib: {
       entry: 'src/doi-citations.ts', // Your component entry
