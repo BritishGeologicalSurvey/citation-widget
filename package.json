@@ -3,11 +3,11 @@
   "version": "1.2.0"      ,
   "type": "module",
   "pnpm": {
-    "overrides": {
-      "qs": "6.15.2",
-      "tmp": "0.2.7"
-    }
-  },  
+      "overrides": {
+        "qs": "6.15.2",
+        "tmp": "0.2.7"
+      }
+    }, 
   "scripts": {
     "start": "vite serve",
     "build": "vite build",
@@ -29,7 +29,7 @@
     "@commitlint/cli": "20.1.0",
     "@commitlint/config-conventional": "20.0.0",
     "@eslint/js": "9.39.1",
-    "@playwright/test": "1.54.2",
+    "@playwright/test": "1.57.0",
     "@semantic-release/changelog": "6.0.3",
     "@semantic-release/git": "10.0.1",
     "@tailwindcss/postcss": "4.1.17",
@@ -43,21 +43,21 @@
     "eslint-plugin-sonarjs": "3.0.5",
     "globals": "^16.5.0",
     "husky": "9.1.7",
-    "jasmine-core": "5.12.1",
+    "jasmine-core": "5.13.0",
     "karma": "6.4.4",
     "karma-chrome-launcher": "3.2.0",
     "karma-coverage": "2.2.1",
     "karma-jasmine": "5.1.0",
     "karma-jasmine-html-reporter": "2.1.0",
+    "prettier": "3.7.3",
     "postcss": "8.5.10",
-    "prettier": "3.6.2",
     "prettier-eslint": "16.4.2",
     "prompts": "2.4.2",
     "semantic-release-replace-plugin": "1.2.7",
-    "stylelint": "16.25.0",
+    "stylelint": "16.26.1",
     "stylelint-config-standard": "39.0.1",
     "tailwindcss": "4.1.17",
-    "vite": "^7.2.2"
+    "vite": "^7.2.6"
   },
   "volta": {
     "node": "24.11.1"
