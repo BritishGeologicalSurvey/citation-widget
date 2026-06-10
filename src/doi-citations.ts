@@ -175,6 +175,8 @@ class DoiCitations extends HTMLElement {
 
   private async fetchCount(doi: string): Promise<number> {
     const response = await this.fetchFresh(`${this.apiBase}/doi/${doi}/count`);
+    // The API returns 404 for a DOI with no citation record; treat that as zero.
+    if (response.status === 404) return 0;
     if (!response.ok) {
       throw new Error(`Failed to fetch citation count (HTTP ${response.status})`);
     }
@@ -205,6 +207,10 @@ class DoiCitations extends HTMLElement {
     do {
       const url = `${this.apiBase}/doi/${doi}?page=${page}&page_size=${this.pageSize}`;
       const response = await this.fetchFresh(url);
+      // No citation record for this DOI: render an empty list rather than error.
+      if (response.status === 404) {
+        return { total, items, truncated: false };
+      }
       if (!response.ok) {
         throw new Error(`Failed to fetch citations (HTTP ${response.status})`);
       }
