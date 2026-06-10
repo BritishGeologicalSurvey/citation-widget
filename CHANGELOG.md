@@ -1,3 +1,10 @@
+## [1.4.2](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.4.1...v1.4.2) (2026-06-10)
+
+
+### Bug Fixes
+
+* Update doi-citations.ts ([fd7be30](https://github.com/BritishGeologicalSurvey/citation-widget/commit/fd7be308f4a0dd2926fa977ead2ada97dd22675e))
+
 # [1.4.0](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.3.0...v1.4.0) (2026-06-10)
 
 
