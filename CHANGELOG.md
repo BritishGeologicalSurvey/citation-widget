@@ -1,3 +1,12 @@
+# [1.4.0](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.3.0...v1.4.0) (2026-06-10)
+
+
+### Features
+
+* add optional citation list rendering with loading state ([e8cef8c](https://github.com/BritishGeologicalSurvey/citation-widget/commit/e8cef8c6c7060af63e84f941c39e10c5ca204d7c))
+* add optional DataCite enrichment (datacite attribute) ([d0094fe](https://github.com/BritishGeologicalSurvey/citation-widget/commit/d0094fe8356de43aabffba798ab35fe48051fbf7))
+* add optional DataCite enrichment (datacite attribute) ([f911087](https://github.com/BritishGeologicalSurvey/citation-widget/commit/f91108700c743b2729b82b07dbce1a8608d9eeb3))
+
 # [1.3.0](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.2.0...v1.3.0) (2026-06-10)
 
 
