@@ -148,8 +148,20 @@ class DoiCitations extends HTMLElement {
 
   // --- data ---------------------------------------------------------------
 
+  // A revalidated response can surface to fetch() as 304 when the browser
+  // cannot rebuild the body from its cache (behind a shared proxy cache, or
+  // with devtools "disable cache"). Re-fetch once, bypassing the cache, so a
+  // body is always available to parse.
+  private async fetchFresh(url: string, init?: RequestInit): Promise<Response> {
+    const response = await fetch(url, init);
+    if (response.status === 304) {
+      return fetch(url, { ...init, cache: 'reload' });
+    }
+    return response;
+  }
+
   private async fetchCount(doi: string): Promise<number> {
-    const response = await fetch(`${this.apiBase}/doi/${doi}/count`);
+    const response = await this.fetchFresh(`${this.apiBase}/doi/${doi}/count`);
     if (!response.ok) {
       throw new Error(`Failed to fetch citation count (HTTP ${response.status})`);
     }
@@ -179,7 +191,7 @@ class DoiCitations extends HTMLElement {
 
     do {
       const url = `${this.apiBase}/doi/${doi}?page=${page}&page_size=${this.pageSize}`;
-      const response = await fetch(url);
+      const response = await this.fetchFresh(url);
       if (!response.ok) {
         throw new Error(`Failed to fetch citations (HTTP ${response.status})`);
       }
@@ -200,7 +212,7 @@ class DoiCitations extends HTMLElement {
       const url =
         `${this.dataCiteBase}/dois/${doi.toLowerCase()}` +
         `?fields[dois]=citationCount,viewCount,downloadCount`;
-      const response = await fetch(url, { headers: { Accept: 'application/vnd.api+json' } });
+      const response = await this.fetchFresh(url, { headers: { Accept: 'application/vnd.api+json' } });
       if (!response.ok) return null;
       const body = (await response.json()) as { data?: { attributes?: Record<string, unknown> } };
       const attrs = body.data?.attributes ?? {};
