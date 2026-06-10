@@ -1,3 +1,10 @@
+## [1.4.3](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.4.2...v1.4.3) (2026-06-10)
+
+
+### Bug Fixes
+
+* Add handling for 404 status in citation fetching ([4238aeb](https://github.com/BritishGeologicalSurvey/citation-widget/commit/4238aebb91ef5354d26f17ca367ca2b60b984e05))
+
 ## [1.4.2](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.4.1...v1.4.2) (2026-06-10)
 
 
