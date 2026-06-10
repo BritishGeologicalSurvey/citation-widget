@@ -96,6 +96,13 @@ if it is unavailable the widget still renders the EDS result without metrics.
 
 `datacite` can be combined with either mode (count-only or `show-list`).
 
+> **Be consistent across your site.** Because `datacite` mode shows the greater
+> of the EDS and DataCite citation counts, a widget *with* `datacite` may report
+> a higher count than a plain `<doi-citations>` for the same DOI. To avoid
+> showing two different numbers for the same dataset on different pages (for
+> example a catalogue listing vs. a record page), either use `datacite` on
+> **all** widgets across your site or on **none** of them — don't mix the two.
+
 ### Attributes
 
 | Attribute       | Type    | Default                                | Description                                                                       |
