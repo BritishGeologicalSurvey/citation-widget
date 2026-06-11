@@ -310,7 +310,13 @@ class DoiCitations extends HTMLElement {
     if (items.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'empty';
-      empty.textContent = 'No citations recorded yet.';
+      // EDS returned no citation list for this DOI. If a count is still known
+      // (e.g. reconciled from DataCite), the heading already shows it, so say the
+      // details are unavailable rather than implying there are zero citations.
+      empty.textContent =
+        total > 0
+          ? 'Citation details are not currently available.'
+          : 'No citations recorded yet.';
       root.appendChild(empty);
       return;
     }
