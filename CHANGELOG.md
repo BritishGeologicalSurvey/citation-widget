@@ -1,3 +1,10 @@
+## [1.4.4](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.4.3...v1.4.4) (2026-06-11)
+
+
+### Bug Fixes
+
+* EDS returned no citation list for this DOI. ([dbe38d9](https://github.com/BritishGeologicalSurvey/citation-widget/commit/dbe38d9fa736bb53e971f6e396dee382af6027c6))
+
 ## [1.4.3](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.4.2...v1.4.3) (2026-06-10)
 
 
