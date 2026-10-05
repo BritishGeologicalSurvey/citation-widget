@@ -46,8 +46,31 @@
           Valid DOI, list + DataCite usage metrics (show-list datacite):
           <doi-citations show-list datacite>10.5285/bad1514f-119e-44a4-8e1e-442735bb9797</doi-citations>
         </li>
+        <li>
+          DOI via attribute (doi="…"), list + DataCite:
+          <doi-citations show-list datacite doi="https://doi.org/10.5285/bad1514f-119e-44a4-8e1e-442735bb9797"></doi-citations>
+        </li>
+        <li>
+          Unresolved template placeholder (doi="{{md.doi}}") — stays in the loading state:
+          <doi-citations doi="{{md.doi}}"></doi-citations>
+        </li>
+        <li>
+          Reactive doi attribute — change the DOI and the widget re-fetches:
+          <select id="doi-switch">
+            <option value="10.5285/bad1514f-119e-44a4-8e1e-442735bb9797">10.5285/bad1514f-…</option>
+            <option value="10.1080/10509585.2015.1092083">10.1080/10509585.2015.1092083 (unknown)</option>
+            <option value="123-ABC">123-ABC (invalid)</option>
+          </select>
+          <doi-citations id="reactive" show-list doi="10.5285/bad1514f-119e-44a4-8e1e-442735bb9797"></doi-citations>
+        </li>
       </ul>
     </div>
+
+    <script>
+      document.getElementById('doi-switch').addEventListener('change', (e) => {
+        document.getElementById('reactive').setAttribute('doi', e.target.value);
+      });
+    </script>
 
     <!-- Load the component as an ES module -->
     <script

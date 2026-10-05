@@ -3,7 +3,7 @@ NERC EDS Citation API Widget
 
 A lightweight, framework-free **Web Component** for displaying DOI citations.  
 
-Utilises the [British Oceanographic Data Centre](https://www.bodc.ac.uk/) [`eds-citation`](https://www.bodc.ac.uk/eds-citation/docs) API.
+Utilises the [British Oceanographic Data Centre](https://www.bodc.ac.uk/) [`eds-citation`](https://www.bodc.ac.uk/eds-citation/docs) API, and optionally the [DataCite REST API](https://support.datacite.org/docs/api) for usage metrics. See [Data sources and licensing](#data-sources-and-licensing).
 
 Built with **TypeScript** and **Vite**, packaged as ES and UMD bundles for easy integration.
 
@@ -13,7 +13,8 @@ Built with **TypeScript** and **Vite**, packaged as ES and UMD bundles for easy 
 - ✅ Vanilla Web Component (no frameworks)
 - ✅ Citation **count** by default — lightweight enough to drop many on a single listing page
 - ✅ Optional full **citation list** via the `show-list` attribute, for record pages
-- ✅ Optional **DataCite** enrichment via the `datacite` attribute — view/download counts plus citation-count reconciliation
+- ✅ Optional **DataCite** enrichment via the `datacite` attribute — view and download counts
+- ✅ **Framework-friendly**: a reactive `doi` attribute — bind it from a template and the widget re-fetches when it changes
 - ✅ Loading state and graceful error handling
 
 
@@ -45,9 +46,11 @@ Outputs compiled files to dist/:
 
 ## Usage
 
-The component is registered as the custom element `<doi-citations>`. Pass a
-valid DOI as its text content — it must match the standard DOI form
-(`10.<registrant>/<suffix>`), otherwise the widget renders a validation error.
+The component is registered as the custom element `<doi-citations>`. Pass the
+DOI in the `doi` attribute (preferred) or as the element's text content. It
+must match the standard DOI form (`10.<registrant>/<suffix>`); a leading
+`doi:` or `https://doi.org/` is stripped first. Anything else renders a
+validation error. If both are given, the `doi` attribute wins.
 
 First load the component, either as an ES module in development or as the
 built UMD bundle in production:
@@ -67,6 +70,9 @@ API's `/count` endpoint, so it is cheap to place many widgets on one page —
 for example next to each record in a catalogue listing:
 
 ```html
+<doi-citations doi="10.5285/bad1514f-119e-44a4-8e1e-442735bb9797"></doi-citations>
+
+<!-- Equivalent, using text content -->
 <doi-citations>10.5285/bad1514f-119e-44a4-8e1e-442735bb9797</doi-citations>
 ```
 
@@ -78,45 +84,123 @@ the count as a heading followed by each citation, linked to its DOI — suited
 to a single record page:
 
 ```html
-<doi-citations show-list>10.5285/bad1514f-119e-44a4-8e1e-442735bb9797</doi-citations>
+<doi-citations show-list doi="10.5285/bad1514f-119e-44a4-8e1e-442735bb9797"></doi-citations>
 ```
 
 ### DataCite enrichment (`datacite`)
 
 Add the `datacite` attribute to also query [DataCite](https://datacite.org/)
-for the same DOI. This adds two things the EDS API does not expose — **view**
-and **download** counts — and reconciles the citation count: where the EDS and
-DataCite figures differ, the larger of the two is shown. The DataCite request
-runs in parallel with the EDS request and is treated as a secondary source, so
-if it is unavailable the widget still renders the EDS result without metrics.
+for the same DOI and show **view** and **download** counts, which the EDS API
+does not expose. The DataCite request runs in parallel with the EDS request
+and is a secondary source: if it fails, the widget still renders the EDS result
+without metrics.
 
 ```html
-<doi-citations show-list datacite>10.5285/bad1514f-119e-44a4-8e1e-442735bb9797</doi-citations>
+<doi-citations show-list datacite doi="10.5285/bad1514f-119e-44a4-8e1e-442735bb9797"></doi-citations>
 ```
 
 `datacite` can be combined with either mode (count-only or `show-list`).
 
-> **Be consistent across your site.** Because `datacite` mode shows the greater
-> of the EDS and DataCite citation counts, a widget *with* `datacite` may report
-> a higher count than a plain `<doi-citations>` for the same DOI. To avoid
-> showing two different numbers for the same dataset on different pages (for
-> example a catalogue listing vs. a record page), either use `datacite` on
-> **all** widgets across your site or on **none** of them — don't mix the two.
+**`datacite` never changes the citation count.** The count always comes from
+EDS, the only source that returns the citing works, so in `show-list` mode the
+heading always agrees with the list beneath it. A widget with `datacite` shows
+the same count as one without it, so the two can be mixed freely across a site
+(for example plain counts on a listing page, `show-list datacite` on the record
+page). EDS already harvests DataCite citation events, so DataCite's own
+`citationCount` is not requested.
+
+> Earlier versions (≤ 1.4.x) showed the larger of the EDS and DataCite counts,
+> which could make the heading disagree with the list. That reconciliation has
+> been removed.
+
+### Using it from a framework or template (`doi` attribute)
+
+Every attribute is observed. Changing `doi`, `show-list`, `datacite`,
+`page-size`, `api-base` or `datacite-base` re-renders the widget, so a
+template engine can simply bind the attribute:
+
+```html
+<!-- AngularJS / GeoNetwork record view -->
+<doi-citations show-list datacite doi="{{mdView.current.record.doi}}"></doi-citations>
+
+<!-- Vue -->
+<doi-citations show-list :doi="record.doi"></doi-citations>
+```
+
+Behaviour that matters when the value is bound:
+
+- **Unresolved placeholders wait.** A value that still contains a template
+  placeholder (`{{…}}` or `${…}`) shows the loading state and makes no request
+  until it is interpolated, rather than flashing "Invalid DOI".
+- **Bursts coalesce.** Several attribute changes in the same tick (e.g. one
+  AngularJS digest) produce a single fetch.
+- **Superseded requests are cancelled.** If the DOI changes while a request is
+  in flight, that request is aborted and its response is never rendered.
+- **No redundant fetches.** Re-setting the same value, or moving the element
+  within the DOM, does not re-fetch.
+- **Empty means no DOI.** An empty `doi=""` renders "No DOI provided". If the
+  DOI can be missing, guard the element (`ng-if`, `v-if`) rather than binding
+  an empty string.
+- Text content is read when the widget loads but is **not** observed; use the
+  `doi` attribute when the value can change.
 
 ### Attributes
 
 | Attribute       | Type    | Default                                | Description                                                                       |
 |-----------------|---------|----------------------------------------|-----------------------------------------------------------------------------------|
+| `doi`           | string  | element text content                   | The DOI to look up. Bare, `doi:`-prefixed or `https://doi.org/` form. Observed.   |
 | `show-list`     | boolean | absent                                 | When present, also fetch and render the full list of citing works.                |
-| `datacite`      | boolean | absent                                 | When present, also query DataCite for view/download counts and reconcile the count. |
+| `datacite`      | boolean | absent                                 | When present, also show DataCite view/download counts. Does not affect the count. |
 | `page-size`     | integer | `100`                                  | Page size used when fetching the list (list mode only).                           |
 | `api-base`      | string  | `https://www.bodc.ac.uk/eds-citation`  | Override the EDS API base URL (useful for testing or staging).                    |
 | `datacite-base` | string  | `https://api.datacite.org`             | Override the DataCite API base URL.                                               |
+
+All attributes are observed: changing any of them re-renders the widget.
+
+## Data sources and licensing
+
+The widget calls the following APIs directly from the visitor's browser. It
+does not cache, store or redistribute their responses; it displays them.
+
+### NERC EDS Citation API (BODC)
+
+- **Documentation:** <https://www.bodc.ac.uk/eds-citation/docs>
+  (OpenAPI: <https://www.bodc.ac.uk/eds-citation/openapi.json>)
+- **Licence:** *none published.* Neither the documentation nor the OpenAPI
+  `info` block (no `license` or `termsOfService`) states terms for the API or
+  its data.
+- **Working assumption (unconfirmed):** use is covered by the
+  [NERC EDS terms and conditions](https://eds.ukri.org/terms), and the citation
+  metadata is reusable under the
+  [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+  - Caveat: the EDS terms do not mention the OGL or APIs. They restrict
+    reproduction of website content "without the prior written permission of
+    UKRI" except for "academic, personal or other non-commercial purposes".
+  - If OGL v3 does apply, it requires attribution, e.g. *"Contains public
+    sector information licensed under the Open Government Licence v3.0"*
+    alongside the source (NERC EDS).
+  - **Action:** get written confirmation of the API's licence from BODC/EDS.
+
+### DataCite REST API (only with `datacite`)
+
+- **Documentation:** <https://support.datacite.org/docs/api>
+- **Licence:** DataCite metadata is dedicated to the public domain under
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). DataCite
+  "does not impose any conditions on access to and use of" it, but *requests*
+  attribution to DataCite as the source. There is no legal attribution
+  obligation. See the
+  [DataCite Data File Use Policy](https://support.datacite.org/docs/datacite-data-file-use-policy).
+  - The [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) notice on
+    support.datacite.org covers DataCite's **documentation**, not the metadata
+    returned by the API.
+  - The widget gives the requested attribution with a "Usage data from
+    DataCite" tooltip on the metrics line.
 
 ## Scripts
 
 - `pnpm run start` → Start dev server
 - `pnpm run build` → Build ES + UMD bundles
+- `pnpm test` → Run the Playwright tests (both APIs are mocked)
 
 ## License
 
