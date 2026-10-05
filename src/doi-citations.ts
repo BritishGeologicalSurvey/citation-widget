@@ -22,6 +22,22 @@
  *                              Never changes the citation count, which always
  *                              comes from EDS so the heading matches the list.
  *   datacite-base  string   -> override the DataCite API base URL
+ *   timeout        integer  -> milliseconds to wait for the EDS API before
+ *                              showing "unavailable" (default 20000). Read
+ *                              when a load starts; not observed.
+ *
+ * State (set by the widget, for styling and scripting):
+ *   state="loading" | "ready" | "error"   reflected on the element, e.g.
+ *                              doi-citations[state="error"] { display: none; }
+ *   "citations-error" event   bubbles and crosses shadow DOM boundaries;
+ *                              detail = { doi, kind: "invalid" | "unavailable", reason }
+ *
+ * Errors:
+ *   A DOI with no citation record (HTTP 404) is not an error: it shows zero.
+ *   A missing or malformed DOI shows a short neutral message.
+ *   Anything else (network failure, a response blocked by CORS, a timeout, an
+ *   HTTP error) shows "Citation information is currently unavailable" with a
+ *   Try again button; the technical reason goes to console.warn and the event.
  *
  * Data sources:
  *   EDS Citation API  https://www.bodc.ac.uk/eds-citation/docs
@@ -79,6 +95,13 @@ const DOI_PREFIX = /^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)/i;
 // An attribute bound by a template engine before it has been interpolated,
 // e.g. AngularJS / GeoNetwork "{{md.doi}}". Treated as "not ready yet".
 const UNRESOLVED_TEMPLATE = /\{\{.*\}\}|\$\{.*\}/;
+const DEFAULT_TIMEOUT_MS = 20000;
+// Placeholder values some upstream harvesters write instead of leaving a field
+// empty (e.g. citationText "not a doi" for citing works identified by a URL).
+const PLACEHOLDER_VALUE = /^(?:not a doi|unknown|none|null|undefined|nan|n\/a)$/i;
+
+type ErrorKind = 'invalid' | 'unavailable';
+type WidgetState = 'loading' | 'ready' | 'error';
 
 const OBSERVED_ATTRIBUTES = [
   'doi',
@@ -109,8 +132,14 @@ const STYLES = `
   ol.citations a:hover { text-decoration: underline; }
   .meta { display: block; color: #666; font-size: 0.8rem; margin-top: 0.15em; }
   .truncated { color: #666; font-size: 0.85rem; margin-top: 0.5em; }
-  .error { color: #7a1f1f; }
-  :host(.error-state) { background: #f9a1a1; }
+  .message { color: #555; margin: 0; }
+  .message button {
+    margin-left: 0.5em;
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 0.1em 0.6em;
+    cursor: pointer;
+  }
 `;
 
 class DoiCitations extends HTMLElement {
@@ -215,12 +244,13 @@ class DoiCitations extends HTMLElement {
       return;
     }
     if (!doi) {
-      this.renderError('No DOI provided');
+      this.renderInvalid(doi, 'No DOI provided.');
       this.renderedKey = key;
       return;
     }
     if (!DOI_PATTERN.test(doi)) {
-      this.renderError('Invalid DOI provided');
+      const shown = doi.length > 80 ? `${doi.slice(0, 77)}…` : doi;
+      this.renderInvalid(doi, `Not a valid DOI: ${shown}`);
       this.renderedKey = key;
       return;
     }
@@ -231,6 +261,16 @@ class DoiCitations extends HTMLElement {
     this.inflightKey = key;
     this.renderedKey = null;
     this.renderLoading();
+
+    // Abort a request that never answers (a silently dropping proxy, say) so
+    // the widget can't sit on "Loading" forever. timedOut distinguishes this
+    // abort from a superseded load, which must stay silent.
+    let timedOut = false;
+    const timeoutMs = this.timeoutMs;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
 
     try {
       // DataCite is an optional, secondary source: it never rejects the widget
@@ -251,9 +291,10 @@ class DoiCitations extends HTMLElement {
       this.renderedKey = key;
     } catch (error) {
       // A superseded or disconnected load: a newer load owns the DOM now.
-      if (signal.aborted) return;
-      this.renderError(error instanceof Error ? error.message : 'Unknown error');
+      if (signal.aborted && !timedOut) return;
+      this.renderUnavailable(doi, this.describeFailure(error, timedOut, timeoutMs));
     } finally {
+      clearTimeout(timer);
       if (this.inflight === controller) {
         this.inflight = null;
         this.inflightKey = null;
@@ -272,6 +313,26 @@ class DoiCitations extends HTMLElement {
 
   private get dataCiteBase(): string {
     return (this.getAttribute('datacite-base') ?? DEFAULT_DATACITE_BASE).replace(/\/+$/, '');
+  }
+
+  private get timeoutMs(): number {
+    const raw = Number.parseInt(this.getAttribute('timeout') ?? '', 10);
+    return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_TIMEOUT_MS;
+  }
+
+  // A technical reason for console.warn and the citations-error event. The
+  // page itself only says "unavailable": visitors can't act on the details.
+  private describeFailure(error: unknown, timedOut: boolean, timeoutMs: number): string {
+    if (timedOut) return `no response from the citation API within ${timeoutMs} ms`;
+    // fetch() rejects with a TypeError for network failures and for responses
+    // the browser withholds because they lack CORS headers. The page cannot
+    // tell these apart, nor see the status code (a 404 without
+    // Access-Control-Allow-Origin looks exactly like this).
+    if (error instanceof TypeError) {
+      return `network error or response blocked by CORS (${error.message})`;
+    }
+    if (error instanceof SyntaxError) return 'the citation API returned invalid JSON';
+    return error instanceof Error ? error.message : String(error);
   }
 
   // --- data ---------------------------------------------------------------
@@ -322,15 +383,27 @@ class DoiCitations extends HTMLElement {
 
     do {
       const url = `${this.apiBase}/doi/${doi}?page=${page}&page_size=${this.pageSize}`;
-      const response = await this.fetchFresh(url, { signal });
-      // No citation record for this DOI: render an empty list rather than error.
-      if (response.status === 404) {
-        return { total, items, truncated: false };
+      let payload: PagedCitations;
+      try {
+        const response = await this.fetchFresh(url, { signal });
+        // No citation record for this DOI: render an empty list rather than
+        // error. On a later page, treat it as the end of the list.
+        if (response.status === 404) {
+          return { total, items, truncated: page > 0 && page < pages };
+        }
+        if (!response.ok) {
+          throw new Error(`Failed to fetch citations (HTTP ${response.status})`);
+        }
+        payload = (await response.json()) as PagedCitations;
+      } catch (error) {
+        // The first page failing means there's nothing to show. A later page
+        // failing still leaves the citations already loaded worth showing;
+        // the "Showing the first N of M" note covers the gap. Aborts (timeout
+        // or superseded load) always propagate.
+        if (page === 0 || signal.aborted) throw error;
+        console.warn(`[doi-citations] ${doi}: stopped at page ${page + 1} of ${pages}`, error);
+        return { total, items, truncated: true };
       }
-      if (!response.ok) {
-        throw new Error(`Failed to fetch citations (HTTP ${response.status})`);
-      }
-      const payload = (await response.json()) as PagedCitations;
       total = payload.metadata?.totalCitations ?? items.length;
       pages = payload.metadata?.pages ?? 1;
       items.push(...(payload.data ?? []));
@@ -369,9 +442,13 @@ class DoiCitations extends HTMLElement {
 
   // --- rendering ----------------------------------------------------------
 
-  private resetRoot(errorState = false): ShadowRoot {
+  private resetRoot(state: WidgetState): ShadowRoot {
     const root = this.shadowRoot!;
-    this.classList.toggle('error-state', errorState);
+    this.setAttribute('state', state);
+    // Kept for pages that styled the pre-1.6 class; no longer coloured here.
+    this.classList.toggle('error-state', state === 'error');
+    if (state === 'loading') this.setAttribute('aria-busy', 'true');
+    else this.removeAttribute('aria-busy');
     root.replaceChildren();
     const style = document.createElement('style');
     style.textContent = STYLES;
@@ -380,8 +457,7 @@ class DoiCitations extends HTMLElement {
   }
 
   private renderLoading(): void {
-    const root = this.resetRoot();
-    this.setAttribute('aria-busy', 'true');
+    const root = this.resetRoot('loading');
     const p = document.createElement('p');
     p.className = 'loading';
     p.textContent = 'Loading citations…';
@@ -389,8 +465,7 @@ class DoiCitations extends HTMLElement {
   }
 
   private renderCount(count: number, metrics: UsageMetrics | null = null): void {
-    const root = this.resetRoot();
-    this.removeAttribute('aria-busy');
+    const root = this.resetRoot('ready');
     const p = document.createElement('p');
     const strong = document.createElement('span');
     strong.className = 'count';
@@ -406,8 +481,7 @@ class DoiCitations extends HTMLElement {
     truncated: boolean,
     metrics: UsageMetrics | null = null,
   ): void {
-    const root = this.resetRoot();
-    this.removeAttribute('aria-busy');
+    const root = this.resetRoot('ready');
 
     const heading = document.createElement('h3');
     heading.className = 'heading';
@@ -448,8 +522,20 @@ class DoiCitations extends HTMLElement {
     const pub = citation.publication;
     const li = document.createElement('li');
 
-    const label = pub.citationText?.trim() || pub.title?.trim() || pub.doi;
-    const href = this.safeUrl(pub.doiUrl || (pub.doi ? `https://doi.org/${pub.doi}` : ''));
+    // Citing works without a DOI (policy documents, web pages) carry a URL in
+    // the doi field, and upstream fills some text fields with placeholders
+    // such as "not a doi". Skip those so the real title shows.
+    const doiField = this.clean(pub.doi);
+    const bareDoi = doiField.replace(DOI_PREFIX, '');
+    const isDoi = DOI_PATTERN.test(bareDoi);
+    const href =
+      this.linkFor(pub.doiUrl) || (isDoi ? `https://doi.org/${bareDoi}` : this.safeUrl(doiField));
+    const label =
+      this.clean(pub.citationText) ||
+      this.clean(pub.title) ||
+      (isDoi ? bareDoi : '') ||
+      this.readableUrl(href) ||
+      'Untitled work';
 
     if (href) {
       const a = document.createElement('a');
@@ -462,9 +548,11 @@ class DoiCitations extends HTMLElement {
       li.appendChild(document.createTextNode(label));
     }
 
-    const metaParts = [pub.type, pub.year ? String(pub.year) : '', pub.pubPublisher]
-      .map((s) => (s ?? '').trim())
-      .filter(Boolean);
+    const metaParts = [
+      this.clean(pub.type),
+      pub.year ? String(pub.year) : '',
+      this.clean(pub.pubPublisher),
+    ].filter(Boolean);
     if (metaParts.length > 0) {
       const meta = document.createElement('small');
       meta.className = 'meta';
@@ -473,6 +561,37 @@ class DoiCitations extends HTMLElement {
     }
 
     return li;
+  }
+
+  // Trimmed text, or '' for missing values and upstream placeholders.
+  private clean(value: unknown): string {
+    if (typeof value !== 'string') return '';
+    const text = value.trim();
+    return PLACEHOLDER_VALUE.test(text) ? '' : text;
+  }
+
+  // A usable http(s) link, rejecting doi.org links that don't contain a DOI
+  // (e.g. "https://doi.org/not a doi" or "https://doi.org/https://…").
+  private linkFor(value: unknown): string {
+    const url = this.safeUrl(this.clean(value));
+    const resolver = /^https?:\/\/(?:dx\.)?doi\.org\/(.+)$/i.exec(url);
+    if (resolver) {
+      let path = resolver[1];
+      try {
+        path = decodeURIComponent(path);
+      } catch {
+        // keep the raw path
+      }
+      // Loose on purpose: only reject resolver links with no DOI-like path.
+      if (!/^10\.[^/\s]+\/\S/.test(path)) return '';
+    }
+    return url;
+  }
+
+  // A URL shortened for display when a citing work has no title at all.
+  private readableUrl(url: string): string {
+    const text = url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+    return text.length > 100 ? `${text.slice(0, 97)}…` : text;
   }
 
   // Only allow http(s) links to reach the DOM.
@@ -493,13 +612,45 @@ class DoiCitations extends HTMLElement {
     root.appendChild(p);
   }
 
-  private renderError(message: string): void {
-    const root = this.resetRoot(true);
-    this.removeAttribute('aria-busy');
-    const h3 = document.createElement('h3');
-    h3.className = 'error';
-    h3.textContent = `Error: ${message}`;
-    root.appendChild(h3);
+  // A missing or malformed DOI: a problem with the page, not the API.
+  private renderInvalid(doi: string, message: string): void {
+    const root = this.resetRoot('error');
+    const p = document.createElement('p');
+    p.className = 'message';
+    p.textContent = message;
+    root.appendChild(p);
+    this.reportError(doi, 'invalid', message);
+  }
+
+  // The API couldn't be reached or answered badly. Visitors get a neutral
+  // message and a retry; the reason goes to the console and the event.
+  private renderUnavailable(doi: string, reason: string): void {
+    const root = this.resetRoot('error');
+    const p = document.createElement('p');
+    p.className = 'message';
+    p.textContent = 'Citation information is currently unavailable.';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = 'Try again';
+    retry.addEventListener('click', () => {
+      this.cancelInflight();
+      this.renderedKey = null;
+      void this.load();
+    });
+    p.appendChild(retry);
+    root.appendChild(p);
+    this.reportError(doi, 'unavailable', reason);
+  }
+
+  private reportError(doi: string, kind: ErrorKind, reason: string): void {
+    console.warn(`[doi-citations] ${doi || '(no DOI)'}: ${reason}`);
+    this.dispatchEvent(
+      new CustomEvent('citations-error', {
+        bubbles: true,
+        composed: true,
+        detail: { doi, kind, reason },
+      }),
+    );
   }
 }
 

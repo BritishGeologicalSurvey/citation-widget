@@ -112,6 +112,10 @@ async function shadowText(page: Page, id: string): Promise<string> {
   }, id);
 }
 
+async function stateOf(page: Page, id: string): Promise<string | null> {
+  return page.evaluate((id) => document.getElementById(id)?.getAttribute('state') ?? null, id);
+}
+
 async function settled(page: Page, id: string): Promise<string> {
   await expect.poll(() => shadowText(page, id)).not.toContain('Loading');
   return shadowText(page, id);
@@ -125,14 +129,16 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => Boolean(customElements.get('doi-citations')));
 });
 
-test('renders an error when no DOI is supplied', async ({ page }) => {
+test('renders a message when no DOI is supplied', async ({ page }) => {
   const id = await mount(page, '');
-  expect(await settled(page, id)).toContain('Error: No DOI provided');
+  expect(await settled(page, id)).toContain('No DOI provided.');
+  expect(await stateOf(page, id)).toBe('error');
 });
 
-test('renders an error for an invalid DOI', async ({ page }) => {
+test('renders a message for an invalid DOI', async ({ page }) => {
   const id = await mount(page, '123-ABC');
-  expect(await settled(page, id)).toContain('Error: Invalid DOI provided');
+  expect(await settled(page, id)).toContain('Not a valid DOI: 123-ABC');
+  expect(await stateOf(page, id)).toBe('error');
 });
 
 test('count mode shows the citation count', async ({ page }) => {
@@ -147,10 +153,14 @@ test('count mode accepts a bare-number /count response', async ({ page }) => {
   expect(await settled(page, id)).toContain('7 citations');
 });
 
-test('count mode surfaces an API error', async ({ page }) => {
+test('count mode shows "unavailable" for an API error', async ({ page }) => {
   await mockEds(page, { count: { status: 500 } });
   const id = await mount(page, VALID_DOI);
-  expect(await settled(page, id)).toContain('Error: Failed to fetch citation count (HTTP 500)');
+  const text = await settled(page, id);
+  expect(text).toContain('Citation information is currently unavailable.');
+  expect(text).toContain('Try again');
+  expect(text).not.toContain('HTTP');
+  expect(await stateOf(page, id)).toBe('error');
 });
 
 test('show-list renders the list of citing works as links', async ({ page }) => {
@@ -244,7 +254,8 @@ test('datacite failure degrades gracefully to the EDS result', async ({ page }) 
   const text = await settled(page, id);
   expect(text).toContain('6 citations');
   expect(text).not.toContain('views');
-  expect(text).not.toContain('Error');
+  expect(text).not.toContain('unavailable');
+  expect(await stateOf(page, id)).toBe('ready');
 });
 
 // --- doi attribute ------------------------------------------------------------
@@ -324,7 +335,7 @@ test('an unresolved template placeholder waits instead of erroring', async ({ pa
   await page.waitForTimeout(200);
   const text = await shadowText(page, id);
   expect(text).toContain('Loading');
-  expect(text).not.toContain('Error');
+  expect(await stateOf(page, id)).toBe('loading');
   expect(seen).toHaveLength(0);
   await setAttr(page, id, 'doi', VALID_DOI);
   expect(await settled(page, id)).toContain('3 citations');
@@ -373,4 +384,135 @@ test('moving the element in the DOM does not re-fetch', async ({ page }) => {
   await page.waitForTimeout(200);
   expect(seen).toHaveLength(1);
   expect(await shadowText(page, id)).toContain('3 citations');
+});
+
+// --- error handling -----------------------------------------------------------
+
+// Collect citations-error events fired anywhere on the page.
+async function recordErrorEvents(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as { citationErrors: unknown[] };
+    w.citationErrors = [];
+    document.addEventListener('citations-error', (e) =>
+      w.citationErrors.push((e as CustomEvent).detail),
+    );
+  });
+}
+
+async function errorEvents(page: Page): Promise<{ doi: string; kind: string; reason: string }[]> {
+  return page.evaluate(
+    () => (window as unknown as { citationErrors: { doi: string; kind: string; reason: string }[] }).citationErrors,
+  );
+}
+
+test('a 404 (no citation record) is zero, not an error', async ({ page }) => {
+  await mockEds(page, { count: { status: 404 } });
+  const id = await mount(page, '', { doi: VALID_DOI });
+  expect(await settled(page, id)).toContain('0 citations');
+  expect(await stateOf(page, id)).toBe('ready');
+});
+
+test('a network failure (or CORS-blocked response) shows "unavailable" and reports why', async ({ page }) => {
+  await recordErrorEvents(page);
+  await page.route('https://www.bodc.ac.uk/**', (route) => route.abort('failed'));
+  const id = await mount(page, '', { doi: VALID_DOI });
+  const text = await settled(page, id);
+  expect(text).toContain('Citation information is currently unavailable.');
+  expect(await stateOf(page, id)).toBe('error');
+  const events = await errorEvents(page);
+  expect(events).toHaveLength(1);
+  expect(events[0]).toMatchObject({ doi: VALID_DOI, kind: 'unavailable' });
+  expect(events[0].reason).toContain('network error or response blocked by CORS');
+});
+
+test('an invalid DOI reports kind "invalid"', async ({ page }) => {
+  await recordErrorEvents(page);
+  const id = await mount(page, '', { doi: '123-ABC' });
+  await settled(page, id);
+  expect(await errorEvents(page)).toMatchObject([{ doi: '123-ABC', kind: 'invalid' }]);
+});
+
+test('Try again re-fetches and recovers', async ({ page }) => {
+  let calls = 0;
+  await page.route('https://www.bodc.ac.uk/**', (route) => {
+    calls += 1;
+    return calls === 1 ? route.abort('failed') : route.fulfill({ json: { count: 4 } });
+  });
+  const id = await mount(page, '', { doi: VALID_DOI });
+  expect(await settled(page, id)).toContain('currently unavailable');
+  await page.locator(`#${id} button`).click();
+  expect(await settled(page, id)).toContain('4 citations');
+  expect(calls).toBe(2);
+  expect(await stateOf(page, id)).toBe('ready');
+});
+
+test('a request that never answers times out as "unavailable"', async ({ page }) => {
+  await recordErrorEvents(page);
+  // Never fulfil: simulates a proxy that silently drops the connection.
+  await page.route('https://www.bodc.ac.uk/**', () => undefined);
+  const id = await mount(page, '', { doi: VALID_DOI, timeout: '300' });
+  await expect.poll(() => shadowText(page, id), { timeout: 3000 }).toContain('currently unavailable');
+  expect((await errorEvents(page))[0].reason).toContain('within 300 ms');
+});
+
+test('show-list keeps the citations already loaded when a later page fails', async ({ page }) => {
+  await page.route('https://www.bodc.ac.uk/**', (route) => {
+    const pageIndex = Number(new URL(route.request().url()).searchParams.get('page') ?? '0');
+    if (pageIndex > 0) return route.fulfill({ status: 500 });
+    return route.fulfill({
+      json: {
+        metadata: { totalCitations: 4, currentPage: 0, pages: 2, prev: null, next: null },
+        data: [cite('Paper A', 'https://doi.org/10.1/a'), cite('Paper B', 'https://doi.org/10.1/b')],
+      },
+    });
+  });
+  const id = await mount(page, '', { doi: VALID_DOI, 'show-list': '', 'page-size': '2' });
+  const text = await settled(page, id);
+  expect(text).toContain('4 citations');
+  expect(text).toContain('Paper A');
+  expect(text).toContain('Showing the first 2 of 4 citations.');
+  expect(await stateOf(page, id)).toBe('ready');
+});
+
+test('show-list shows "unavailable" when the first page fails', async ({ page }) => {
+  await mockEds(page, { list: { status: 503 } });
+  const id = await mount(page, '', { doi: VALID_DOI, 'show-list': '' });
+  expect(await settled(page, id)).toContain('currently unavailable');
+});
+
+test('placeholder values such as "not a doi" are skipped in citation entries', async ({ page }) => {
+  // Shape of a real EDS response for a citing work identified by a URL (Overton).
+  const titled = cite('ignored', 'ignored');
+  Object.assign(titled.publication, {
+    doi: 'https://example.org/report/365-days/',
+    doiUrl: 'https://example.org/report/365-days/',
+    title: '365 Days on a Warming Planet',
+    citationText: 'not a doi',
+    type: 'Publication',
+    pubPublisher: 'Klimatyczna Baza Wiedzy (KBW)',
+  });
+  // Worst case from the harvester: every text field is a placeholder.
+  const bare = cite('ignored2', 'ignored');
+  Object.assign(bare.publication, {
+    doi: 'https://peerj.com/manuscripts/29426',
+    doiUrl: 'https://doi.org/https://peerj.com/manuscripts/29426',
+    title: 'not a doi',
+    citationText: 'not a doi',
+    type: 'not a doi',
+    pubPublisher: 'not a doi',
+    year: null,
+  });
+  await mockEds(page, { list: { pages: [[titled, bare]] } });
+  const id = await mount(page, '', { doi: VALID_DOI, 'show-list': '' });
+  const text = await settled(page, id);
+  expect(text).not.toContain('not a doi');
+  expect(text).toContain('365 Days on a Warming Planet');
+  expect(text).toContain('Publication · 2020 · Klimatyczna Baza Wiedzy (KBW)');
+  expect(text).toContain('peerj.com/manuscripts/29426');
+
+  const hrefs = await page.evaluate((id) => {
+    const root = document.getElementById(id)!.shadowRoot!;
+    return Array.from(root.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+  }, id);
+  expect(hrefs).toEqual(['https://example.org/report/365-days/', 'https://peerj.com/manuscripts/29426']);
 });
