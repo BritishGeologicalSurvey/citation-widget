@@ -1,3 +1,10 @@
+# [1.6.0](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.5.0...v1.6.0) (2026-10-05)
+
+
+### Features
+
+* handle citation API errors gracefully ([63f86c2](https://github.com/BritishGeologicalSurvey/citation-widget/commit/63f86c286c47571cd2689f740de3bb83e8f0eb1f))
+
 # [1.5.0](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.4.4...v1.5.0) (2026-10-05)
 
 
