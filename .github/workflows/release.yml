@@ -25,11 +25,11 @@ jobs:
           node-version: 24
           cache: 'pnpm'
 
-      - name: Install semrel plugins
-        run: pnpm install @semantic-release/commit-analyzer semantic-release-replace-plugin @semantic-release/release-notes-generator @semantic-release/git @semantic-release/exec
-
+      # All release plugins are already in package.json. Don't `pnpm install <pkg>`
+      # here: that rewrites package.json and pnpm-lock.yaml, and the release
+      # step then commits those changes back to main.
       - name: Install dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
 
       - name: Build project
         run: pnpm run build
