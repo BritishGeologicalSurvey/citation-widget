@@ -1,0 +1,31 @@
+# Local testing for the citation widget. See the header of Dockerfile for usage.
+services:
+  dev:
+    build:
+      context: .
+      target: dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - .:/app
+      # Keep the container's Linux node_modules; don't let the host's
+      # (missing, or Windows-installed) one shadow it.
+      - /app/node_modules
+
+  preview:
+    build:
+      context: .
+      target: preview
+    ports:
+      - "4173:4173"
+
+  test:
+    build:
+      context: .
+      target: test
+    profiles: ["test"]   # only runs when asked for: docker compose run --rm test
+    ipc: host            # recommended by Playwright for Chromium
+    volumes:
+      # Reports come back to the host
+      - ./playwright-report:/app/playwright-report
+      - ./test-results:/app/test-results

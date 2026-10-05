@@ -20,6 +20,14 @@ Built with **TypeScript** and **Vite**, packaged as ES and UMD bundles for easy 
 
 ## Development Setup
 
+### Docker
+
+```bash
+docker compose up --build dev        # live reload → http://localhost:5173/citation-widget/
+docker compose up --build preview    # built UMD bundle → http://localhost:4173/citation-widget/
+docker compose run --rm --build test # Playwright tests; report lands in ./playwright-report
+```
+
 ### 1. Install dependencies
 ```bash
 pnpm install

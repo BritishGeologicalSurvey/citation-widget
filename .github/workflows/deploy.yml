@@ -15,6 +15,11 @@ jobs:
       pages: write      # to deploy to Pages
       id-token: write   # to verify the deployment originates from an appropriate source
 
+    # As in the actions/deploy-pages examples; also puts the live site link on the run.
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -34,16 +39,19 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
-        run: pnpm install
+        # --frozen-lockfile: fail if pnpm-lock.yaml is broken or out of date,
+        # instead of silently ignoring it and re-resolving every dependency.
+        run: pnpm install --frozen-lockfile
 
       - name: Build project
         run: pnpm run build
 
-      - name: Upload static files as an artifcat
+      - name: Upload static files as an artifact
         uses: actions/upload-pages-artifact@v4
         with:
           path: ./dist/
           overwrite: true
 
       - name: Deploy to GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@v4
