@@ -38,6 +38,9 @@ jobs:
         uses: cycjimmy/semantic-release-action@v6
         env:
           GITHUB_TOKEN: ${{ secrets.SEMREL_TOKEN }}
+          # The release commit (CHANGELOG.md + package.json) must not run the
+          # developer git hooks: a lint failure there blocks the whole release.
+          HUSKY: 0
 
         # with:
         #   semantic_version: 19.0.5
