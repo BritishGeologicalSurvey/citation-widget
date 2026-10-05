@@ -15,18 +15,10 @@ Built with **TypeScript** and **Vite**, packaged as ES and UMD bundles for easy 
 - ✅ Optional full **citation list** via the `show-list` attribute, for record pages
 - ✅ Optional **DataCite** enrichment via the `datacite` attribute — view and download counts
 - ✅ **Framework-friendly**: a reactive `doi` attribute — bind it from a template and the widget re-fetches when it changes
-- ✅ Loading state and graceful error handling
+- ✅ Loading state and graceful error handling (neutral messages, retry, timeout; see [Errors and states](#errors-and-states))
 
 
 ## Development Setup
-
-### Docker
-
-```bash
-docker compose up --build dev        # live reload → http://localhost:5173/citation-widget/
-docker compose up --build preview    # built UMD bundle → http://localhost:4173/citation-widget/
-docker compose run --rm --build test # Playwright tests; report lands in ./playwright-report
-```
 
 ### 1. Install dependencies
 ```bash
@@ -162,8 +154,50 @@ Behaviour that matters when the value is bound:
 | `page-size`     | integer | `100`                                  | Page size used when fetching the list (list mode only).                           |
 | `api-base`      | string  | `https://www.bodc.ac.uk/eds-citation`  | Override the EDS API base URL (useful for testing or staging).                    |
 | `datacite-base` | string  | `https://api.datacite.org`             | Override the DataCite API base URL.                                               |
+| `timeout`       | integer | `20000`                                | Milliseconds to wait for the EDS API before showing "unavailable".                |
 
-All attributes are observed: changing any of them re-renders the widget.
+All attributes except `timeout` are observed: changing any of them re-renders the widget.
+
+### Errors and states
+
+The widget never shows a raw error to visitors:
+
+| Situation | What the visitor sees |
+|-----------|-----------------------|
+| DOI has no citation record (EDS returns 404) | `0 citations`: not an error |
+| No DOI, or not a valid DOI | A short neutral message, e.g. `Not a valid DOI: 123-ABC` |
+| Network failure, response blocked by CORS, HTTP error, or no answer within `timeout` | `Citation information is currently unavailable.` with a **Try again** button |
+| A later page of the citation list fails | The citations already loaded, with `Showing the first N of M citations.` |
+
+The technical reason goes to the browser console (`console.warn`, prefixed `[doi-citations]`)
+and to a `citations-error` event, which bubbles out of the widget:
+
+```js
+document.addEventListener('citations-error', (e) => {
+  // e.detail = { doi, kind: 'invalid' | 'unavailable', reason }
+  console.log(e.detail);
+});
+```
+
+The widget also reflects its state as an attribute: `state="loading"`, `"ready"` or `"error"`.
+To show nothing at all rather than a message when citations can't be shown:
+
+```css
+doi-citations[state="error"] { display: none; }
+```
+
+> **CORS on error responses.** If the citation API sends `Access-Control-Allow-Origin` on
+> successful responses but not on 404s, browsers hide the 404 from the page, so a DOI with
+> no citations shows as "unavailable" instead of `0 citations`. The fix is server-side
+> (in nginx, `add_header Access-Control-Allow-Origin * always;`), or serve the API from the
+> same origin as the page and point `api-base` at it.
+
+### Citing works without a DOI
+
+Some citing works (policy documents, web pages) are identified by a URL rather than a DOI,
+and upstream harvesters can fill missing fields with placeholders such as `not a doi`.
+The widget ignores those placeholders: it shows the title (or, failing that, the URL), and
+links to the URL.
 
 ## Data sources and licensing
 
