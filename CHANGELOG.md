@@ -1,3 +1,10 @@
+# [1.5.0](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.4.4...v1.5.0) (2026-10-05)
+
+
+### Features
+
+* accept the DOI via a doi attribute and re-fetch when it changes ([f6a5893](https://github.com/BritishGeologicalSurvey/citation-widget/commit/f6a5893204bc72cb60ca09aa1a17c05d0d83a2d7))
+
 ## [1.4.4](https://github.com/BritishGeologicalSurvey/citation-widget/compare/v1.4.3...v1.4.4) (2026-06-11)
 
 
