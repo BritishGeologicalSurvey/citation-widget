@@ -211,17 +211,6 @@ does not cache, store or redistribute their responses; it displays them.
 - **Licence:** *none published.* Neither the documentation nor the OpenAPI
   `info` block (no `license` or `termsOfService`) states terms for the API or
   its data.
-- **Working assumption (unconfirmed):** use is covered by the
-  [NERC EDS terms and conditions](https://eds.ukri.org/terms), and the citation
-  metadata is reusable under the
-  [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
-  - Caveat: the EDS terms do not mention the OGL or APIs. They restrict
-    reproduction of website content "without the prior written permission of
-    UKRI" except for "academic, personal or other non-commercial purposes".
-  - If OGL v3 does apply, it requires attribution, e.g. *"Contains public
-    sector information licensed under the Open Government Licence v3.0"*
-    alongside the source (NERC EDS).
-  - **Action:** get written confirmation of the API's licence from BODC/EDS.
 
 ### DataCite REST API (only with `datacite`)
 
