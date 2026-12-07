@@ -37,7 +37,7 @@
     "@types/node": "25.9.3",
     "autoprefixer": "10.4.22",
     "eslint": "9.39.1",
-    "eslint-config-prettier": "10.1.8",
+    "eslint-config-prettier": "10.1.9",
     "eslint-plugin-import": "2.32.0",
     "eslint-plugin-prettier": "5.5.4",
     "eslint-plugin-sonarjs": "4.2.3",
